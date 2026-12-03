@@ -669,6 +669,9 @@ function renderExam(ex){
   lay.querySelector('#rules').hidden=!!last;
   if(last) showVerdict(ex,pr,vbox,gbtn,grid,last);
   gbtn.onclick=async()=>{
+    /* 한글 입력 중인 마지막 글자(예: '정십이면체'의 '체')가 확정되기 전에 채점되지 않게, 입력을 끝내고 칸 값을 다시 읽어요 */
+    {const ae=document.activeElement;if(ae&&ae.tagName==='INPUT'){ae.blur();await new Promise(r=>setTimeout(r,80))}
+     grid.querySelectorAll('input').forEach(inp=>inp.dispatchEvent(new Event('input')))}
     const blank=pr.answers.findIndex((a,i)=>!norm(a)||(ex.fields&&ex.fields[i]&&String(a).split(',').some(x=>!norm(x))));
     if(blank>=0){toast(`${qn(ex,blank)}번 답이 비어 있어요`);const el=grid.children[blank];el.scrollIntoView({block:'center'});const f=el.querySelector('input,button');f&&f.focus();return}
     gbtn.disabled=true;
