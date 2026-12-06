@@ -105,7 +105,8 @@ body.noscroll{overflow:hidden}
 .mprev sup{font-size:.7em}
 .frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.85em;line-height:1.05;margin:0 2px}.frac>span:first-child{border-bottom:1px solid currentColor;padding:0 2px}
 .rt{border-top:1px solid currentColor;padding-left:1px}
-.mkeys{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--paper);position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:5}
+.mkeys{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+.mkeys.stick{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:5}
 .mkeys button{height:48px;padding:0 4px;border:1px solid var(--line);border-radius:9px;background:var(--sheet);color:var(--ink);font:inherit;font-size:19px;cursor:pointer;touch-action:manipulation}
 .mkeys .lbl{grid-column:1/-1;font-size:12px;color:var(--muted)}
 .ans{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line)}
@@ -580,7 +581,7 @@ function keyTypes(key){return key.map(k=>{const alt=k.split('|')[0];const c=(alt
 function mcmCanon(a){const d=[...new Set((String(a).normalize('NFKC').match(/[1-5]/g)||[]))].sort();return d.join(',')}
 const TYPE_LABEL={sa:'주관식',mc:'객관식',mcm:'복수 정답'};
 /* [label, text inserted, aria name, caret steps back] */
-const MKEYS=[['a/b','/','분수'],['x²','^2','제곱'],['xⁿ','^','거듭제곱'],['√','√','루트'],['( )','()','괄호',1],['−','-','빼기'],['π','π','파이'],['±','±','플러스마이너스'],['x','x','x'],['y','y','y'],['a','a','a'],['≤','≤','작거나 같다'],['≥','≥','크거나 같다'],['°','°','도'],[':',':','비 (쌍점)'],[',',',','쉼표'],['⌫','⌫','지우기']];
+const MKEYS=[['a/b','/','분수'],['x²','^2','제곱'],['xⁿ','^','거듭제곱'],['√','√','루트'],['( )','()','괄호',1],['−','-','빼기'],['π','π','파이'],['±','±','플러스마이너스'],['x','x','x'],['y','y','y'],['a','a','a'],['≤','≤','작거나 같다'],['≥','≥','크거나 같다'],['°','°','도'],['%','%','퍼센트'],['.','.','소수점'],[':',':','비 (쌍점)'],[',',',','쉼표'],['⌫','⌫','지우기']];
 function mathInner(t){return t.replace(/√\(([^()]*)\)/g,'√<span class="rt">$1</span>').replace(/√([0-9a-zπ.]+)/gi,'√<span class="rt">$1</span>')
   .replace(/\^\(([^()]*)\)/g,'<sup>$1</sup>').replace(/\^(-?[0-9a-zπ]+)/gi,'<sup>$1</sup>')}
 function mathView(v){let t=esc(String(v||''));if(!t)return '';
@@ -622,7 +623,7 @@ function renderExam(ex){
   if(pr.done) return renderCert(ex,pr);
   const lay=h(`<div class="exam-layout"><div class="exbar"><div style="min-width:0"><div class="exbar-t">${esc(ex.title)}</div><div class="hint">${esc(myName())} · ${ex.hashes.length}문항${ex.pdf?` · <a class="pdflink" href="${esc(ex.pdf)}" download="${esc(ex.title)}.pdf" target="_blank" rel="noopener">🖨 프린트용 PDF 받기</a>`:''}</div></div>${ex.images.length?`<button class="btn sheetbtn" id="opensheet" type="button">시험지 보기 <small>${ex.images.length}${ex.pageLabel?"문제":"쪽"}</small></button>`:''}</div>
   <div class="sheetview" id="sheetview" hidden role="dialog" aria-modal="true" aria-label="시험지"><div class="sv-bar"><strong>${esc(ex.title)}</strong><span class="hint" id="svpage"></span>${ex.pdf?`<a class="btn ghost small" href="${esc(ex.pdf)}" download="${esc(ex.title)}.pdf" target="_blank" rel="noopener">PDF 받기</a>`:''}<button class="btn" id="closesheet" type="button">답안지로 돌아가기</button></div><div class="sv-body"><div class="sheet-imgs"></div><p class="hint" style="text-align:center">두 손가락으로 벌리면 크게 볼 수 있어요.</p></div></div>
-  <section class="panel answers"><div class="row" style="justify-content:space-between"><span class="label">답안지</span>${ex.images.length?'':'<span class="hint">종이 시험지를 보고 답을 적어요</span>'}</div><div class="ans-grid"></div><div class="mkeys" id="mkeys" hidden></div><div id="vbox"></div><div class="rules" id="rules"><strong>채점 규칙</strong><span>다 맞을 때까지 몇 번이든 채점할 수 있지만, 틀리면 다음 채점까지 기다려야 해요.</span><div class="rsteps">${[1,2,3,4,5].map(n=>`<span><b>${n}차 후</b>${waitMin(n)}분</span>`).join('')}<span><b>그다음</b>5분씩 더</span></div><span>답 하나만 바꿔 보지 말고, 처음부터 다시 풀어서 한 번에 맞히는 게 가장 빨라요.</span></div><button class="btn" id="grade">채점하기</button><p class="hint" style="margin:0">객관식은 번호를 누르고, 주관식은 칸을 누르면 나오는 수식 버튼으로 분수·제곱·루트를 넣어요. 단위(cm, 개 등)는 안 써도 돼요. 시험지는 위의 <b>시험지 보기</b>로 언제든 열 수 있어요.</p></section></div>`);
+  <section class="panel answers"><div class="row" style="justify-content:space-between"><span class="label">답안지</span>${ex.images.length?'':'<span class="hint">종이 시험지를 보고 답을 적어요</span>'}</div><div class="ans-grid"></div><div class="mkeys" id="mkeys" hidden></div><div id="vbox"></div><div class="rules" id="rules"><strong>채점 규칙</strong><span>다 맞을 때까지 몇 번이든 채점할 수 있지만, 틀리면 다음 채점까지 기다려야 해요.</span><div class="rsteps">${[1,2,3,4,5].map(n=>`<span><b>${n}차 후</b>${waitMin(n)}분</span>`).join('')}<span><b>그다음</b>5분씩 더</span></div><span>답 하나만 바꿔 보지 말고, 처음부터 다시 풀어서 한 번에 맞히는 게 가장 빨라요.</span></div><button class="btn" id="grade">채점하기</button><p class="hint" style="margin:0">객관식은 번호를 누르고, 주관식은 칸을 누른 뒤 아래 기호 버튼으로 분수·제곱·루트·% 등을 넣어요. 단위(cm, 개 등)는 안 써도 돼요. 시험지는 위의 <b>시험지 보기</b>로 언제든 열 수 있어요.</p></section></div>`);
   const imgs=lay.querySelector('.sheet-imgs');
   const perQ=ex.pageLabel==='문제';
   if(ex.images.length) ex.images.forEach((src,i)=>{const im=document.createElement('img');im.src=src;
@@ -648,18 +649,18 @@ function renderExam(ex){
     else if(ex.fields&&ex.fields[i]){const fl=ex.fields[i],parts=String(v||'').split(',');
       const a=h(`<div class="ans"><span>${qn(ex,i)}</span><div class="sa"><div class="flds">${fl.map((f,k)=>`${k&&!f?'<span class="fsep">,</span>':''}<label class="fld">${f?`<b>${esc(f)} =</b>`:''}<input type="text" autocomplete="off" spellcheck="false" value="${esc(parts[k]||'')}" aria-label="${qn(ex,i)}번 ${f?esc(f):(k+1)+'번째 칸'}"></label>`).join('')}</div></div></div>`);
       const ins=[...a.querySelectorAll('input')];
-      ins.forEach(inp=>{inp.oninput=()=>{pr.answers[i]=ins.map(x=>x.value.replace(/,/g,'')).join(',');saveProg()};inp.onfocus=()=>{lastIn=inp;mk.hidden=false}});
+      ins.forEach(inp=>{inp.oninput=()=>{pr.answers[i]=ins.map(x=>x.value.replace(/,/g,'')).join(',');saveProg()};inp.onfocus=()=>{lastIn=inp;mk.hidden=false;mk.classList.add('stick')};inp.onblur=()=>setTimeout(()=>{const ae=document.activeElement;if(!ae||ae.tagName!=='INPUT')mk.classList.remove('stick')},150)});
       grid.appendChild(a)}
     else{const a=h(`<label class="ans"><span>${qn(ex,i)}</span><div class="sa"><input type="text" id="a${i}" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(v)}"><div class="mprev" aria-hidden="true"></div></div></label>`);
       const inp=a.querySelector('input'),pv=a.querySelector('.mprev');pv.innerHTML=mathView(v);
       inp.oninput=()=>{pr.answers[i]=inp.value;pv.innerHTML=mathView(inp.value);saveProg()};
-      inp.onfocus=()=>{lastIn=inp;mk.hidden=false};
+      inp.onfocus=()=>{lastIn=inp;mk.hidden=false;mk.classList.add('stick')};inp.onblur=()=>setTimeout(()=>{const ae=document.activeElement;if(!ae||ae.tagName!=='INPUT')mk.classList.remove('stick')},150);
       grid.appendChild(a)}});
   const mk=lay.querySelector('#mkeys');
   if(types.includes('sa')){
-    mk.innerHTML='<span class="lbl">수식 넣기 · 주관식 칸을 누른 뒤 사용해요</span>'+MKEYS.map((k,j)=>`<button type="button" data-j="${j}" aria-label="${k[2]}">${k[0]}</button>`).join('');
+    mk.hidden=false;mk.innerHTML='<span class="lbl">기호 넣기 · 주관식 칸을 누른 뒤 버튼을 누르면 그 자리에 들어가요 (분수는 a/b 버튼 → 예: 1/12)</span>'+MKEYS.map((k,j)=>`<button type="button" data-j="${j}" aria-label="${k[2]}">${k[0]}</button>`).join('');
     mk.addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault()});
-    mk.onclick=e=>{const b=e.target.closest('button');if(!b||!lastIn)return;const k=MKEYS[+b.dataset.j];
+    mk.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(!lastIn){toast('먼저 답을 적을 주관식 칸을 눌러요');return}const k=MKEYS[+b.dataset.j];
       if(k[1]==='⌫'){const p=lastIn.selectionStart||0,q=lastIn.selectionEnd||0;if(p===q&&p>0)lastIn.setRangeText('',p-1,p,'end');else lastIn.setRangeText('',p,q,'end')}
       else{const p=lastIn.selectionStart??lastIn.value.length,q=lastIn.selectionEnd??p;lastIn.setRangeText(k[1],p,q,'end');if(k[3])lastIn.setSelectionRange(lastIn.selectionStart-k[3],lastIn.selectionStart-k[3])}
       lastIn.dispatchEvent(new Event('input'));lastIn.focus()};}
