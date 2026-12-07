@@ -60,6 +60,7 @@ function doGet(e) {
   var p = (e && e.parameter) || {};
   try {
     var st = studyRoute_(p); if (st) return st;   // 순공 타이머
+    var hw = hwRoute_(p); if (hw) return hw;      // 숙제
     if (p.action === 'check') {
       var who = findStudent_(p.cls, p.name);
       return json_(who ? { ok: true, cls: who.cls, name: who.name } : { ok: false, error: roster_().length ? 'not_in_roster' : 'empty_roster' });
@@ -179,4 +180,96 @@ function studyRank_() {
   var res = { ok: true, list: list };
   try { cache.put('studyrank', JSON.stringify(res), 60); } catch (e) {}
   return res;
+}
+
+/* ===================== 숙제 (선행교재 객관식 답안) =====================
+ * 숙제정답 : A열 문항 ID, B열 정답 번호(1~5), C열 유형  ← 선생님/클로드가 채워 둠. 학생 화면에는 안 보여요.
+ * 숙제     : 학생이 낸 답이 한 줄에 한 문항씩 쌓여요.
+ * 숙제출력 : 선생님이 숙제 PDF를 만들 때 넣은 문항이 쌓여요(다음 숙제에서 빼려고).
+ * 유사문제정답 : A열 유사문제 키, B열 정답(글자) ← 선생님 페이지(비밀번호)에서만 받아요.
+ * 학생 명단에 없어도 기록돼요(명단은 나중에 올려도 반+이름이 같으면 이어져요). */
+var SHEET_HW = '숙제', SHEET_HWKEY = '숙제정답', SHEET_HWPRINT = '숙제출력', SHEET_HWSIM = '유사문제정답';
+var HW_HEADER = ['받은 시각', '반', '이름', '교재', '문항 ID', '고른 번호', '정답', '제출 ID', '기기'];
+var HWP_HEADER = ['받은 시각', '반', '이름', '교재', '틀린 문항', '유사문제', '같은 유형 개수'];
+
+function hwSheet_(name, header) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(name);
+  if (!sh) { sh = ss.insertSheet(name); sh.appendRow(header); sh.setFrozenRows(1); }
+  return sh;
+}
+function hwKeyMap_() {
+  var cache = CacheService.getScriptCache(), hit = cache.get('hwkey');
+  if (hit) return JSON.parse(hit);
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_HWKEY), m = {};
+  if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(function (r) { if (r[0]) m[String(r[0])] = Number(r[1]); });
+  try { cache.put('hwkey', JSON.stringify(m), 600); } catch (e) {}
+  return m;
+}
+function teacherOk_(key) {
+  var set = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_SET);
+  var pw = set ? String(set.getRange('B1').getValue()) : '';
+  return pw && pw !== '여기에 비밀번호를 적으세요' && String(key) === pw;
+}
+function hwRoute_(p) {
+  if (p.action === 'hwsave') return json_(hwSave_(p));
+  if (p.action === 'hwmine') return json_(hwMine_(p));
+  if (p.action === 'hwdata') {
+    if (!teacherOk_(p.key)) return json_({ ok: false, error: 'bad_key' });
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var a = hwSheet_(SHEET_HW, HW_HEADER), b = hwSheet_(SHEET_HWPRINT, HWP_HEADER);
+    var rows = a.getLastRow() > 1 ? a.getRange(2, 1, a.getLastRow() - 1, HW_HEADER.length).getValues() : [];
+    var prints = b.getLastRow() > 1 ? b.getRange(2, 1, b.getLastRow() - 1, HWP_HEADER.length).getValues() : [];
+    var ssh = ss.getSheetByName(SHEET_HWSIM), sim = {};
+    if (ssh && ssh.getLastRow() > 1) ssh.getRange(2, 1, ssh.getLastRow() - 1, 2).getValues().forEach(function (r) { if (r[0]) sim[String(r[0])] = String(r[1]); });
+    return json_({ ok: true, sim: sim, ans: hwKeyMap_(),
+      rows: rows.map(function (r) { return [+r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]]; }),
+      prints: prints.map(function (r) { return [+r[0], r[1], r[2], r[3], String(r[4]), String(r[5]), r[6]]; }) });
+  }
+  if (p.action === 'hwprint') {
+    if (!teacherOk_(p.key)) return json_({ ok: false, error: 'bad_key' });
+    var d = JSON.parse(p.d || '{}');
+    var sh = hwSheet_(SHEET_HWPRINT, HWP_HEADER);
+    sh.appendRow([new Date(), String(d.c || '').slice(0, 20), String(d.n || '').slice(0, 30), String(d.b || '').slice(0, 30),
+      (d.items || []).join(',').slice(0, 5000), (d.sims || []).join(',').slice(0, 5000), Number(d.k) || 0]);
+    return json_({ ok: true });
+  }
+  return null;
+}
+/* d = {c:반, n:이름, b:교재, s:제출 ID, v:기기, a:[[문항 ID, 고른 번호], …]} → 채점해서 돌려줘요 */
+function hwSave_(p) {
+  var d = JSON.parse(p.d || '{}');
+  var name = String(d.n || '').trim().slice(0, 30), cls = String(d.c || '').trim().slice(0, 20);
+  if (!name) return { ok: false, error: 'no_name' };
+  var who = findStudent_(cls, name); if (who) { cls = who.cls; name = who.name; }
+  var key = hwKeyMap_(), res = [], rows = [], now = new Date();
+  (d.a || []).slice(0, 200).forEach(function (x) {
+    var id = String(x[0]).slice(0, 40), pick = Number(x[1]);
+    if (!(id in key) || !(pick >= 1 && pick <= 5)) return;
+    var ok = key[id] === pick ? 1 : 0;
+    res.push([id, ok]);
+    rows.push([now, cls, name, String(d.b || '').slice(0, 30), id, pick, ok, String(d.s || '').slice(0, 30), String(d.v || '').slice(0, 20)]);
+  });
+  if (rows.length) {
+    var lock = LockService.getScriptLock(); lock.waitLock(10000);
+    try {
+      var sh = hwSheet_(SHEET_HW, HW_HEADER);
+      // 같은 제출 ID가 이미 들어갔으면(다시 보내기) 또 쓰지 않아요
+      var n = sh.getLastRow() - 1, dup = false;
+      if (n > 0 && d.s) { var last = sh.getRange(Math.max(2, sh.getLastRow() - 300), 8, Math.min(n, 301), 1).getValues();
+        dup = last.some(function (r) { return String(r[0]) === String(d.s); }); }
+      if (!dup) sh.getRange(sh.getLastRow() + 1, 1, rows.length, HW_HEADER.length).setValues(rows);
+      SpreadsheetApp.flush();
+    } finally { lock.releaseLock(); }
+  }
+  return { ok: true, cls: cls, name: name, r: res };
+}
+/* 학생 한 명이 지금까지 낸 답의 채점 결과(다른 기기에서 열어도 보이게) */
+function hwMine_(p) {
+  var name = String(p.name || '').trim(), cls = String(p.cls || '').trim();
+  var who = findStudent_(cls, name); if (who) { cls = who.cls; name = who.name; }
+  var sh = hwSheet_(SHEET_HW, HW_HEADER), n = sh.getLastRow() - 1, out = [];
+  if (n > 0) sh.getRange(2, 1, n, 7).getValues().forEach(function (r) {
+    if (clean_(r[2]) === clean_(name) && clean_(r[1]) === clean_(cls)) out.push([String(r[4]), Number(r[5]), Number(r[6]), +r[0]]);
+  });
+  return { ok: true, r: out };
 }

@@ -139,7 +139,7 @@ th,td{text-align:left;padding:7px 8px;border-top:1px solid var(--line);vertical-
 .wq-s{font-size:13px;color:#555}.wq-c{color:#e57a00;font-size:16px}.wq-who{display:flex;flex-wrap:wrap;gap:4px}.wq-who span{background:#fff3e6;color:#9a4f00;border-radius:999px;padding:2px 8px;font-size:12px}.wq-who small{opacity:.75}
 .wq-r{font-size:13px;border-top:1px dashed #eee;padding-top:5px}.wq-r s{color:#c0392b;font-weight:700}.wq-r em{font-style:normal;font-size:11px;font-weight:700;color:#c0392b;background:#fdecea;border-radius:999px;padding:1px 7px;margin-left:6px}.wq-r p{margin:2px 0 0;color:#444}
 .lvtoday{color:#e8590c}
-.maintabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:5px;border-radius:14px;background:var(--sheet,#fff);border:1px solid var(--line,#ddd);margin:0 0 12px;position:sticky;top:0;z-index:9}
+.maintabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:5px;border-radius:14px;background:var(--sheet,#fff);border:1px solid var(--line,#ddd);margin:0 0 12px;position:sticky;top:0;z-index:9}
 .maintabs button{font:inherit;font-weight:700;font-size:16px;padding:12px 8px;border:0;border-radius:10px;background:none;color:var(--muted,#777);cursor:pointer}
 .maintabs button[aria-selected="true"]{background:var(--band,#1f6feb);color:var(--band-ink,#fff)}
 .avg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.avc{border:1px solid var(--line,#e3e3e3);border-radius:12px;padding:10px 12px}.avc.on{border-color:var(--band,#13283b);box-shadow:inset 0 0 0 1px var(--band,#13283b)}.avc b{display:block;font-size:20px;margin:2px 0}.avc small{display:block;color:var(--muted,#777);font-size:12px}
@@ -550,9 +550,15 @@ function studentRecord(c,n){
 let MTAB=(()=>{try{return sessionStorage.getItem('dabogi.t.mtab')||'study'}catch(e){return 'study'}})();
 function renderMain(){
   app.innerHTML=header();
-  const mt=h(`<nav class="maintabs" role="tablist">${[['study','순공시간'],['blind','블라인드 테스트'],['notes','오답노트']].map(([k,t])=>`<button role="tab" data-mt="${k}" aria-selected="${MTAB===k}">${t}</button>`).join('')}</nav>`);
+  const mt=h(`<nav class="maintabs" role="tablist">${[['study','순공시간'],['blind','블라인드 테스트'],['notes','오답노트'],['hw','숙제']].map(([k,t])=>`<button role="tab" data-mt="${k}" aria-selected="${MTAB===k}">${t}</button>`).join('')}</nav>`);
   mt.onclick=e=>{const b=e.target.closest('[data-mt]');if(b&&b.dataset.mt!==MTAB){MTAB=b.dataset.mt;try{sessionStorage.setItem('dabogi.t.mtab',MTAB)}catch(e){};renderMain()}};
   app.appendChild(mt);
+  if(MTAB==='hw'){const box=h('<div style="display:contents"></div>');app.appendChild(box);
+    window.HWT={EP,pw:DATA.pw,jpegPdf,canvasJpeg,saveBlob,loadImg,toast,esc,h,md,hm,rerender:renderMain};
+    if(window.renderTeacherHW)window.renderTeacherHW(box);
+    else{box.appendChild(h('<section class="panel"><p class="hint" style="margin:0">숙제 화면을 불러오는 중…</p></section>'));
+      const s=document.createElement('script');s.src='hw/teacher-hw.js?v='+Date.now();s.onload=()=>{if(MTAB==='hw')renderMain()};document.head.appendChild(s)}
+    return}
   const classes=[...new Set(DATA.roster.map(r=>r.cls))];
   if(!classes.includes(clsF))clsF=classes[0]||'';
   if(sel&&sel.split('|')[0]!==clsF)sel=null;
