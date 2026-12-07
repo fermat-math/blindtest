@@ -69,11 +69,12 @@
     if (!HW && !err) { box.appendChild(h('<section class="panel"><p class="hint" style="margin:0">숙제 기록을 불러오는 중…</p></section>')); await loadAll(); return t.rerender() }
     if (err) { box.appendChild(h(`<section class="panel"><p style="margin:0">${esc(err)}</p><p class="hint">Apps Script에 숙제 코드를 붙여 넣고 새 버전으로 배포해야 숙제 기록이 보여요.</p><button class="btn ghost" id="hwre">다시 불러오기</button></section>`)); box.querySelector('#hwre').onclick = () => { err = ''; HW = null; t.rerender() }; return }
     const IM = items();
-    const sb = h(`<section class="panel"><div class="hwt-sub"><button class="btn ${sub === 'st' ? '' : 'ghost'} small" data-s="st">학생별 숙제</button><button class="btn ${sub === 'rv' ? '' : 'ghost'} small" data-s="rv">정답·유사문제 검수</button><button class="btn ghost small" id="hwref">새로 불러오기</button></div>${Object.keys(HW.sim).length ? '' : '<p class="hint" style="margin:8px 0 0;color:var(--red)">유사문제 정답을 시트에서 받지 못했어요. (문제지는 만들 수 있지만 빠른정답에 유사문제 정답이 빠져요)</p>'}</section>`);
+    const sb = h(`<section class="panel"><div class="hwt-sub"><button class="btn ${sub === 'st' ? '' : 'ghost'} small" data-s="st">학생별 숙제</button><button class="btn ${sub === 'top' ? '' : 'ghost'} small" data-s="top">많이 틀린 문제·모르는 문제</button><button class="btn ${sub === 'rv' ? '' : 'ghost'} small" data-s="rv">정답·유사문제 검수</button><button class="btn ghost small" id="hwref">새로 불러오기</button></div>${Object.keys(HW.sim).length ? '' : '<p class="hint" style="margin:8px 0 0;color:var(--red)">유사문제 정답을 시트에서 받지 못했어요. (문제지는 만들 수 있지만 빠른정답에 유사문제 정답이 빠져요)</p>'}</section>`);
     sb.onclick = e => { const b = e.target.closest('[data-s]'); if (b) { sub = b.dataset.s; t.rerender() } };
     sb.querySelector('#hwref').onclick = () => { HW = null; t.rerender() };
     box.appendChild(sb);
     if (sub === 'rv') return review(box, IM);
+    if (sub === 'top') return topWrong(box, IM);
     const S = students(), list = Object.values(S).sort((a, b) => b.t - a.t);
     if (!list.length) { box.appendChild(h('<section class="panel"><p class="hint" style="margin:0">아직 숙제 답안을 낸 학생이 없어요. 학생은 시험 대비 링크의 숙제 탭에서 반·이름을 적고 답을 내요.</p></section>')); return }
     const classes = [...new Set(list.map(s => s.c))];
@@ -199,6 +200,49 @@
       }
       btn.textContent = '받았어요'; setTimeout(() => { btn.textContent = old; btn.disabled = false }, 2500);
     } catch (e) { console.error(e); t.toast('PDF를 만들지 못했어요. 다시 눌러 주세요.'); btn.textContent = old; btn.disabled = false }
+  }
+
+  /* ---------- 많이 틀린 문제 · 모르는 문제 (학생마다 처음 낸 답 기준) ---------- */
+  let topCls = '', topSort = 'all', topSec = '';
+  function topWrong(box, IM) {
+    const t = T(), h = t.h, esc = t.esc;
+    const S = Object.values(students());
+    const classes = [...new Set(S.map(s => s.c))];
+    if (topCls && !classes.includes(topCls)) topCls = '';
+    const agg = {};
+    S.filter(s => !topCls || s.c === topCls).forEach(s => Object.entries(s.first).forEach(([id, f]) => {
+      if (!IM[id]) return;
+      const A = agg[id] || (agg[id] = { id, n: 0, wrong: [], unk: [], picks: {} });
+      A.n++;
+      if (f.pick === 6) A.unk.push(s.n);
+      else if (!f.ok) { A.wrong.push(s.n); A.picks[f.pick] = (A.picks[f.pick] || 0) + 1 }
+    }));
+    let list = Object.values(agg).filter(a => a.wrong.length + a.unk.length > 0 && (!topSec || String(IM[a.id].s) === topSec));
+    const key = a => topSort === 'wrong' ? a.wrong.length : topSort === 'unk' ? a.unk.length : a.wrong.length + a.unk.length;
+    list = list.filter(a => key(a) > 0).sort((a, b) => key(b) - key(a) || (key(b) / b.n) - (key(a) / a.n) || IM[a.id].p - IM[b.id].p);
+    const secs = BOOKS.books[0].chapters[0].secs;
+    const p = h(`<section class="panel"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+      <label class="label" style="margin:0">반</label><select id="tpc" style="width:auto"><option value="">전체</option>${classes.map(c => `<option ${c === topCls ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+      <label class="label" style="margin:0">소단원</label><select id="tps" style="width:auto"><option value="">전체</option>${secs.map(x => `<option value="${x.n}" ${String(x.n) === topSec ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select>
+      <label class="label" style="margin:0">순서</label><select id="tpo" style="width:auto"><option value="all" ${topSort === 'all' ? 'selected' : ''}>틀림+모름 많은 순</option><option value="wrong" ${topSort === 'wrong' ? 'selected' : ''}>틀린 학생 많은 순</option><option value="unk" ${topSort === 'unk' ? 'selected' : ''}>모름 많은 순</option></select></div>
+      <p class="hint" style="margin:8px 0 0">학생마다 처음 낸 답으로 세요. '틀림'은 다른 보기를 고른 학생, '모름'은 ⑥ 모름을 고른 학생이에요. 많이 고른 오답 보기를 보면 어떤 실수를 했는지 알 수 있어요.</p><div class="tpl"></div></section>`);
+    p.querySelector('#tpc').onchange = e => { topCls = e.target.value; t.rerender() };
+    p.querySelector('#tps').onchange = e => { topSec = e.target.value; t.rerender() };
+    p.querySelector('#tpo').onchange = e => { topSort = e.target.value; t.rerender() };
+    const L = p.querySelector('.tpl');
+    if (!list.length) L.appendChild(h('<p class="hint">아직 틀리거나 모른다고 한 문제가 없어요.</p>'));
+    list.slice(0, 60).forEach((a, i) => {
+      const it = IM[a.id], ans = HW.ans[a.id];
+      const picks = Object.entries(a.picks).sort((x, y) => y[1] - x[1]).map(([k, v]) => `<li>${it.book ? '' : CIRC[k - 1] + ' '}${esc(it.o[k - 1] || '')} <b>${v}명</b></li>`).join('');
+      L.appendChild(h(`<div class="hwt-rv"><div><b>${i + 1}. ${it.p}쪽 ${esc(it.l)}</b><span class="hwt-tag">${esc(BOOKS.types[it.type])}</span>
+        <div style="margin:4px 0"><b style="color:var(--red)">틀림 ${a.wrong.length}명</b> · <b style="color:#b7791f">모름 ${a.unk.length}명</b> <span class="hint">/ 푼 학생 ${a.n}명</span></div>
+        <img loading="lazy" src="hw/img/${a.id.replace(/^c1\./, 'c1/')}.png" alt="" style="display:block;margin-top:6px"></div>
+        <div><span class="label">정답</span><p style="margin:2px 0 8px;font-weight:700;color:var(--green)">${it.book ? '' : (CIRC[ans - 1] || '') + ' '}${esc(it.o[ans - 1] || '')}</p>
+        ${picks ? `<span class="label">많이 고른 오답</span><ol>${picks}</ol>` : ''}
+        ${a.wrong.length ? `<p class="hint" style="margin:8px 0 0">틀림: ${a.wrong.map(esc).join(', ')}</p>` : ''}${a.unk.length ? `<p class="hint" style="margin:4px 0 0">모름: ${a.unk.map(esc).join(', ')}</p>` : ''}</div></div>`));
+    });
+    if (list.length > 60) L.appendChild(h(`<p class="hint">위에서 60문제까지만 보여 줘요 (전체 ${list.length}문제).</p>`));
+    box.appendChild(p);
   }
 
   /* ---------- 검수: 교재 문항(그림·보기·정답)과 유사문제(그림·정답) ---------- */
