@@ -5,6 +5,7 @@
   const T = () => window.HWT;
   let HW = null, BOOKS = null, SIMS = null, err = '', sub = 'st', selS = null, cnt = 2, clsF = '', revType = '';
   const CIRC = '①②③④⑤';
+  const pk = n => n === 6 ? '모름' : (CIRC[n - 1] || n);
   const ls = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v } catch (e) { return d } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) { } } };
   cnt = +ls.get('fermat.hwt.cnt', '2') || 0;
   function css() {
@@ -99,7 +100,7 @@
     const chk = new Set(fresh);
     const row = (id, on, printed) => {
       const it = IM[id], f = s.first[id], l = s.last[id];
-      const r = h(`<label class="hwt-w"><input type="checkbox" ${on ? 'checked' : ''}><div class="bd"><b>${it.p}쪽 ${esc(it.l)}</b><span class="hwt-tag">${esc(BOOKS.types[it.type] || it.type)}</span>${printed ? '<span class="hwt-tag">이미 숙제로 냄</span>' : ''}<div class="hint">처음 고른 답 ${CIRC[f.pick - 1] || f.pick}${l.t !== f.t ? ` → 다시 풀어서 ${l.ok ? '맞힘' : '또 틀림'}` : ''}</div><img loading="lazy" src="hw/img/${id.replace(/^c1\./, 'c1/')}.png" alt=""></div></label>`);
+      const r = h(`<label class="hwt-w"><input type="checkbox" ${on ? 'checked' : ''}><div class="bd"><b>${it.p}쪽 ${esc(it.l)}</b><span class="hwt-tag">${esc(BOOKS.types[it.type] || it.type)}</span>${printed ? '<span class="hwt-tag">이미 숙제로 냄</span>' : ''}<div class="hint">처음 고른 답 ${pk(f.pick)}${l.t !== f.t ? ` → 다시 풀어서 ${l.ok ? '맞힘' : '또 틀림'}` : ''}</div><img loading="lazy" src="hw/img/${id.replace(/^c1\./, 'c1/')}.png" alt=""></div></label>`);
       r.querySelector('input').onchange = e => { e.target.checked ? chk.add(id) : chk.delete(id); upd() };
       return r;
     };

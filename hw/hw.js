@@ -3,7 +3,7 @@
    - 채점은 서버(구글 시트의 숙제정답)에서 해요. 정답은 이 화면에 들어 있지 않아요. */
 (function () {
   const LSME = 'fermat.hw.me', LSRES = 'fermat.hw.res', LSPICK = 'fermat.hw.pick', LSQ = 'fermat.hw.queue';
-  const CIRC = '①②③④⑤';
+  const CIRC = '①②③④⑤⑥';
   let DATA = null, dataErr = false, view = { chap: null, mode: 'pick' }, mineLoaded = '';
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const el = html => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstElementChild; };
@@ -104,7 +104,7 @@
     const r = results();
     const draft = view.draft || (view.draft = {});
     const its = ch.items.filter(i => pick.has(i.s));
-    const top = el(`<section class="panel"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">답안 입력</h2><div class="hint">${esc(ch.title)} · ${its.length}문항</div></div><button class="btn ghost small" id="hwback">← 범위 다시 고르기</button></div><p class="hint" style="margin:8px 0 0">교재에 직접 푼 답과 같은 보기를 눌러요. 다 고르지 않아도 고른 문항만 낼 수 있어요. 낸 답은 선생님께 기록돼요.</p></section>`);
+    const top = el(`<section class="panel"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">답안 입력</h2><div class="hint">${esc(ch.title)} · ${its.length}문항</div></div><button class="btn ghost small" id="hwback">← 범위 다시 고르기</button></div><p class="hint" style="margin:8px 0 0">교재에 직접 푼 답과 같은 보기를 눌러요. 모르는 문제는 찍지 말고 ⑥ 모름을 눌러요(틀린 문제로 숙제에 들어가요). 다 고르지 않아도 고른 문항만 낼 수 있어요. 낸 답은 선생님께 기록돼요.</p></section>`);
     top.querySelector('#hwback').onclick = () => { view = { chap: view.chap, mode: 'pick' }; rerender(); scrollTo(0, 0) };
     app.appendChild(top);
     const sheet = el(`<section class="panel"></section>`);
@@ -115,7 +115,7 @@
       const res = r[it.id], locked = res && !draft['re:' + it.id];
       const q = el(`<div class="hw-q"><div class="lab"><span>${esc(it.l)}</span>${res ? `<span class="res ${res.ok ? 'ok' : 'no'}">${res.ok ? '맞음' : '틀림'}</span>${!res.ok && locked ? '<button class="btn ghost small hwre">다시 풀기</button>' : ''}` : ''}</div><div class="hw-opts"></div></div>`);
       const ob = q.querySelector('.hw-opts');
-      it.o.forEach((t, j) => {
+      (it.book ? [...it.o, '⑥ 모름'] : [...it.o, '모름']).forEach((t, j) => {
         const sel = draft[it.id] ? draft[it.id] === j + 1 : (locked && res.p === j + 1);
         const b = el(`<button type="button" class="hw-opt${locked && res && !res.ok && res.p === j + 1 ? ' wrongpick' : ''}" aria-pressed="${!!sel}" ${locked ? 'disabled' : ''}>${it.book ? '' : `<b>${CIRC[j]}</b>`}<span>${esc(t)}</span></button>`);
         b.onclick = () => { draft[it.id] = draft[it.id] === j + 1 ? 0 : j + 1; ob.querySelectorAll('.hw-opt').forEach((x, k) => x.setAttribute('aria-pressed', draft[it.id] === k + 1)); count() };

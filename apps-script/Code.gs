@@ -235,7 +235,7 @@ function hwRoute_(p) {
   }
   return null;
 }
-/* d = {c:반, n:이름, b:교재, s:제출 ID, v:기기, a:[[문항 ID, 고른 번호], …]} → 채점해서 돌려줘요 */
+/* d = {c:반, n:이름, b:교재, s:제출 ID, v:기기, a:[[문항 ID, 고른 번호], …]} → 채점해서 돌려줘요. 6번은 '모름'(틀림으로 기록) */
 function hwSave_(p) {
   var d = JSON.parse(p.d || '{}');
   var name = String(d.n || '').trim().slice(0, 30), cls = String(d.c || '').trim().slice(0, 20);
@@ -244,7 +244,7 @@ function hwSave_(p) {
   var key = hwKeyMap_(), res = [], rows = [], now = new Date();
   (d.a || []).slice(0, 200).forEach(function (x) {
     var id = String(x[0]).slice(0, 40), pick = Number(x[1]);
-    if (!(id in key) || !(pick >= 1 && pick <= 5)) return;
+    if (!(id in key) || !(pick >= 1 && pick <= 6)) return;
     var ok = key[id] === pick ? 1 : 0;
     res.push([id, ok]);
     rows.push([now, cls, name, String(d.b || '').slice(0, 30), id, pick, ok, String(d.s || '').slice(0, 30), String(d.v || '').slice(0, 20)]);
