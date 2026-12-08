@@ -39,6 +39,7 @@
 .hw-opt.wrongpick{border-color:var(--red,#c23b2c);background:var(--red-soft,#fbe9e6)}
 .hw-bar{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:16px;background:var(--sheet);box-shadow:0 -2px 14px rgba(25,31,40,.12);z-index:5}
 .hw-sum{display:flex;gap:10px;flex-wrap:wrap}.hw-sum span{padding:6px 12px;border-radius:99px;background:var(--grid);font-weight:700}
+.hw-wl{display:flex;flex-direction:column;gap:4px;font-size:15px}.hw-wl b{color:var(--red,#c23b2c);margin-right:6px}
 .hw-name{display:flex;gap:8px;flex-wrap:wrap}.hw-name .field{flex:1 1 120px}
 `;
     document.head.appendChild(s);
@@ -78,8 +79,11 @@
     if (!view.chap || !chaps.find(x => x.c.id === view.chap)) view.chap = chaps[0].c.id;
     const cur = chaps.find(x => x.c.id === view.chap), ch = cur.c;
     if (chaps.length > 1) {
-      const sel = el(`<section class="panel"><label class="label" for="hwch">교재 · 단원</label><select id="hwch">${chaps.map(x => `<option value="${x.c.id}" ${x.c.id === view.chap ? 'selected' : ''}>${esc(x.b.title)} · ${esc(x.c.title)}</option>`).join('')}</select></section>`);
-      sel.querySelector('select').onchange = e => { view = { chap: e.target.value, mode: 'pick' }; rerender() };
+      const books = DATA.books, bk = cur.b;
+      const sel = el(`<section class="panel"><div class="hw-name">${books.length > 1 ? `<div class="field" style="flex:1 1 100%"><label class="label" for="hwbk">교재</label><select id="hwbk">${books.map(b => `<option value="${b.id}" ${b.id === bk.id ? 'selected' : ''}>${esc(b.title)}</option>`).join('')}</select></div>` : ''}<div class="field" style="flex:1 1 100%"><label class="label" for="hwch">단원</label><select id="hwch">${bk.chapters.map(c => `<option value="${c.id}" ${c.id === view.chap ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select></div></div></section>`);
+      const bs = sel.querySelector('#hwbk');
+      if (bs) bs.onchange = e => { const b = books.find(x => x.id === e.target.value); const last = ld('fermat.hw.chap', {})[b.id]; view = { chap: (b.chapters.find(c => c.id === last) || b.chapters[0]).id, mode: 'pick' }; rerender() };
+      sel.querySelector('#hwch').onchange = e => { const m = ld('fermat.hw.chap', {}); m[bk.id] = e.target.value; sv('fermat.hw.chap', m); view = { chap: e.target.value, mode: 'pick' }; rerender() };
       app.appendChild(sel);
     }
     const pickAll = ld(LSPICK, {}); const pick = new Set(pickAll[ch.id] || []);
@@ -96,17 +100,25 @@
       app.appendChild(p);
       const bar = el(`<div class="hw-bar"><span class="hint">교재에 푼 답을 보고 같은 보기를 골라요.</span><button class="btn" id="hwgo">답안 입력하기</button></div>`);
       const go = bar.querySelector('#hwgo'); go.disabled = !pick.size;
-      go.onclick = () => { view.mode = 'sheet'; rerender(); scrollTo(0, 0) };
+      go.onclick = () => { view.mode = 'sheet'; view.only = false; rerender(); scrollTo(0, 0) };
       app.appendChild(bar);
       return;
     }
     // 답안지
     const r = results();
     const draft = view.draft || (view.draft = {});
-    const its = ch.items.filter(i => pick.has(i.s));
-    const top = el(`<section class="panel"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">답안 입력</h2><div class="hint">${esc(ch.title)} · ${its.length}문항</div></div><button class="btn ghost small" id="hwback">← 범위 다시 고르기</button></div><p class="hint" style="margin:8px 0 0">교재에 직접 푼 답과 같은 보기를 눌러요. 모르는 문제는 찍지 말고 ⑥ 모름을 눌러요(틀린 문제로 숙제에 들어가요). 다 고르지 않아도 고른 문항만 낼 수 있어요. 낸 답은 선생님께 기록돼요.</p></section>`);
+    const all = ch.items.filter(i => pick.has(i.s));
+    const wrongs = all.filter(i => r[i.id] && !r[i.id].ok);
+    if (view.only && !wrongs.length) view.only = false;
+    const its = view.only ? wrongs : all;
+    const top = el(`<section class="panel"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">답안 입력</h2><div class="hint">${esc(ch.title)} · ${all.length}문항${wrongs.length ? ` · 틀린 문제 ${wrongs.length}개` : ''}</div></div><div class="row" style="gap:6px">${wrongs.length ? `<button class="btn ${view.only ? '' : 'ghost'} small" id="hwonly">${view.only ? '전체 문항 보기' : '틀린 문제만 보기'}</button>` : ''}<button class="btn ghost small" id="hwback">← 범위 다시 고르기</button></div></div><p class="hint" style="margin:8px 0 0">교재에 직접 푼 답과 같은 보기를 눌러요. 모르는 문제는 찍지 말고 ⑥ 모름을 눌러요(틀린 문제로 숙제에 들어가요). 다 고르지 않아도 고른 문항만 낼 수 있어요. 낸 답은 선생님께 기록돼요.</p></section>`);
     top.querySelector('#hwback').onclick = () => { view = { chap: view.chap, mode: 'pick' }; rerender(); scrollTo(0, 0) };
+    const ob_ = top.querySelector('#hwonly'); if (ob_) ob_.onclick = () => { view.only = !view.only; rerender(); scrollTo(0, 0) };
     app.appendChild(top);
+    if (view.only) {
+      const byPage = {}; wrongs.forEach(i => (byPage[i.p] = byPage[i.p] || []).push(i));
+      app.appendChild(el(`<section class="panel"><h2 style="margin:0 0 4px">틀린 문제 ${wrongs.length}개</h2><p class="hint" style="margin:0 0 8px">교재에 이 문제들만 표시(채점)하세요. ⑥ 모름을 고른 문제도 들어 있어요.</p><div class="hw-wl">${Object.keys(byPage).sort((a, b) => a - b).map(p => `<div><b>${p}쪽</b> ${byPage[p].map(i => esc(i.l)).join(', ')}</div>`).join('')}</div></section>`));
+    }
     const sheet = el(`<section class="panel"></section>`);
     let lastPage = 0, lastSec = 0;
     its.forEach(it => {
@@ -140,10 +152,10 @@
       const rr = results(), now = Date.now(); let ok = 0;
       res.forEach(([id, o]) => { const prev = rr[id]; rr[id] = { p: draft[id], ok: !!o, first: prev ? prev.first : !!o, t: now }; if (o) ok++; delete draft[id]; delete draft['re:' + id] });
       saveResults(rr);
-      view.last = { n: res.length, ok };
+      view.last = { n: res.length, ok }; view.only = res.length > ok;
       rerender(); scrollTo(0, 0);
     };
-    if (view.last) { const L = view.last; view.last = null; app.insertBefore(el(`<section class="panel"><h2 style="margin:0 0 6px">답안을 냈어요</h2><div class="hw-sum"><span>낸 답 ${L.n}개</span><span style="color:var(--green,#257a4c)">맞음 ${L.ok}개</span><span style="color:var(--red,#c23b2c)">틀림 ${L.n - L.ok}개</span></div><p class="hint" style="margin:8px 0 0">틀린 문제는 교재에서 다시 풀어 보고 '다시 풀기'로 고칠 수 있어요. 처음에 틀린 기록은 선생님께 그대로 남아요.</p></section>`), top.nextSibling) }
+    if (view.last) { const L = view.last; view.last = null; app.insertBefore(el(`<section class="panel"><h2 style="margin:0 0 6px">답안을 냈어요</h2><div class="hw-sum"><span>낸 답 ${L.n}개</span><span style="color:var(--green,#257a4c)">맞음 ${L.ok}개</span><span style="color:var(--red,#c23b2c)">틀림 ${L.n - L.ok}개</span></div><p class="hint" style="margin:8px 0 0">${L.n - L.ok ? '아래에 틀린 문제만 모아 두었어요. 교재에 채점한 뒤 다시 풀어 보고 \'다시 풀기\'로 고칠 수 있어요. ' : ''}처음에 틀린 기록은 선생님께 그대로 남아요.</p></section>`), top.nextSibling) }
   };
   async function send(ep, d) {
     for (let k = 0; k < 2; k++) {
