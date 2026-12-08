@@ -101,7 +101,7 @@
     const chk = new Set(fresh);
     const row = (id, on, printed) => {
       const it = IM[id], f = s.first[id], l = s.last[id];
-      const r = h(`<label class="hwt-w"><input type="checkbox" ${on ? 'checked' : ''}><div class="bd"><b>${it.p}쪽 ${esc(it.l)}</b><span class="hwt-tag">${esc(BOOKS.types[it.type] || it.type)}</span>${printed ? '<span class="hwt-tag">이미 숙제로 냄</span>' : ''}<div class="hint">처음 고른 답 ${pk(f.pick)}${l.t !== f.t ? ` → 다시 풀어서 ${l.ok ? '맞힘' : '또 틀림'}` : ''}</div><img loading="lazy" src="hw/img/${id.replace(/^(c\d+)\./, '$1/')}.png" alt=""></div></label>`);
+      const r = h(`<label class="hwt-w"><input type="checkbox" ${on ? 'checked' : ''}><div class="bd"><b>${it.p}쪽 ${esc(it.l)}</b><span class="hwt-tag">${esc(BOOKS.types[it.type] || it.type)}</span>${printed ? '<span class="hwt-tag">이미 숙제로 냄</span>' : ''}<div class="hint">처음 고른 답 ${pk(f.pick)}${l.t !== f.t ? ` → 다시 풀어서 ${l.ok ? '맞힘' : '또 틀림'}` : ''}</div><img loading="lazy" src="hw/img/${id.replace(/^([a-z]+\d+)\./, '$1/')}.png" alt=""></div></label>`);
       r.querySelector('input').onchange = e => { e.target.checked ? chk.add(id) : chk.delete(id); upd() };
       return r;
     };
@@ -128,7 +128,7 @@
     try {
       const P = pickSims(s, sel, cnt, IM);
       const list = [];
-      sel.forEach(id => { const it = IM[id]; list.push({ k: id, src: `hw/img/${id.replace(/^(c\d+)\./, '$1/')}.png`, pill: `${it.p}쪽 ${it.l}`, sub: it.chap.title, orig: true, ans: `${CIRC[HW.ans[id] - 1] || ''} ${it.o[HW.ans[id] - 1] || ''}`.trim() });
+      sel.forEach(id => { const it = IM[id]; list.push({ k: id, src: `hw/img/${id.replace(/^([a-z]+\d+)\./, '$1/')}.png`, pill: `${it.p}쪽 ${it.l}`, sub: it.chap.title, orig: true, ans: `${CIRC[HW.ans[id] - 1] || ''} ${it.o[HW.ans[id] - 1] || ''}`.trim() });
         P[id].forEach((sm, j) => list.push({ k: sm.k, src: 'hw/' + sm.img, pill: `같은 유형 ${j + 1}`, sub: BOOKS.types[sm.t], ansTxt: HW.sim[sm.k] || '' })) });
       const PW = 1240, PH = 1754, M = 62, CW = PW - 2 * M, BLUE = '#00abff', INK = '#1b1b1b', GRAY = '#7c7c7c', LINE = '#e3e3e3', SKY = '#9fdcfb', ORG = '#ff8a00';
       const FONT = '"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
@@ -143,7 +143,7 @@
           x.fillStyle = BLUE; x.beginPath(); x.moveTo(0, 134); x.lineTo(270, 134); x.arcTo(310, 134, 310, 174, 40); x.lineTo(310, 250); x.arcTo(310, 290, 270, 290, 40); x.lineTo(0, 290); x.closePath(); x.fill();
           x.fillStyle = '#fff'; x.textAlign = 'right'; x.font = `bold 40px ${FONT}`; x.fillText('숙제', 284, 200); x.font = `bold 23px ${FONT}`; x.fillText(`${list.length}문제 | 페르마 수학학원`, 284, 248);
           x.textAlign = 'left'; x.fillStyle = INK; x.font = `bold 48px ${FONT}`; x.fillText(title, 338, 206);
-          x.fillStyle = GRAY; x.font = `bold 26px ${FONT}`; x.fillText(`${BOOKS.books[0].title} · ${dateTxt}`, 338, 252);
+          x.fillStyle = GRAY; x.font = `bold 26px ${FONT}`; x.fillText(`${[...new Set(sel.map(id => IM[id].bk.title))].join(', ')} · ${dateTxt}`, 338, 252);
           x.fillStyle = '#555'; x.font = `bold 21px ${FONT}`; x.fillText('이름', 338, 334); x.fillStyle = INK; x.font = `22px ${FONT}`; x.fillText(`${s.c} ${s.n}`, 390, 333); x.fillStyle = '#777'; x.fillRect(384, 344, 180, 1.5);
           y = top = 400;
         } else { x.textAlign = 'left'; x.font = `bold 28px ${FONT}`; x.fillStyle = BLUE; x.fillText('숙제', M + 6, 96); const w = x.measureText('숙제 ').width; x.fillStyle = INK; x.fillText(`${s.n} · ${dateTxt}`, M + 6 + w, 96); x.fillStyle = SKY; x.fillRect(M, 116, CW, 2.5); y = top = 158 }
@@ -194,7 +194,7 @@
       PAGES.push(t.canvasJpeg(cv));
       t.saveBlob(t.jpegPdf(PAGES), `${s.c}_${s.n}_숙제${onlyAns ? '_빠른정답' : ''}_${d.getMonth() + 1}월${d.getDate()}일.pdf`);
       if (!onlyAns) {
-        const rec = { c: s.c, n: s.n, b: BOOKS.books[0].id, items: sel, sims: list.filter(i => !i.orig).map(i => i.k), k: cnt };
+        const rec = { c: s.c, n: s.n, b: [...new Set(sel.map(id => IM[id].bk.id))].join(','), items: sel, sims: list.filter(i => !i.orig).map(i => i.k), k: cnt };
         try { const j = await (await fetch(t.EP + '?action=hwprint&key=' + encodeURIComponent(t.pw) + '&d=' + encodeURIComponent(JSON.stringify(rec)))).json(); if (j && j.ok) { HW.prints.push([Date.now(), s.c, s.n, rec.b, sel.join(','), rec.sims.join(','), cnt]); t.toast('숙제 PDF를 받았어요. 넣은 문제는 다음 숙제에서 빠져요.') } else t.toast('PDF는 받았지만 출력 기록을 저장하지 못했어요.') } catch (e) { t.toast('PDF는 받았지만 출력 기록을 저장하지 못했어요.') }
         setTimeout(() => t.rerender(), 600);
       }
@@ -220,7 +220,7 @@
     let list = Object.values(agg).filter(a => a.wrong.length + a.unk.length > 0 && (!topSec || IM[a.id].chap.id + ':' + IM[a.id].s === topSec));
     const key = a => topSort === 'wrong' ? a.wrong.length : topSort === 'unk' ? a.unk.length : a.wrong.length + a.unk.length;
     list = list.filter(a => key(a) > 0).sort((a, b) => key(b) - key(a) || (key(b) / b.n) - (key(a) / a.n) || IM[a.id].p - IM[b.id].p);
-    const secs = []; BOOKS.books[0].chapters.forEach(ch => ch.secs.forEach(x => secs.push({ n: ch.id + ':' + x.n, title: ch.title.replace(/^\d+\.\s*/, '') + ' · ' + x.title })));
+    const secs = []; BOOKS.books.forEach(bk => bk.chapters.forEach(ch => ch.secs.forEach(x => secs.push({ n: ch.id + ':' + x.n, title: (BOOKS.books.length > 1 ? bk.title.replace('공통수학1 ', '') + ' · ' : '') + ch.title.replace(/^\d+\.\s*/, '') + ' · ' + x.title }))));
     const p = h(`<section class="panel"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
       <label class="label" style="margin:0">반</label><select id="tpc" style="width:auto"><option value="">전체</option>${classes.map(c => `<option ${c === topCls ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
       <label class="label" style="margin:0">소단원</label><select id="tps" style="width:auto"><option value="">전체</option>${secs.map(x => `<option value="${x.n}" ${String(x.n) === topSec ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select>
@@ -236,7 +236,7 @@
       const picks = Object.entries(a.picks).sort((x, y) => y[1] - x[1]).map(([k, v]) => `<li>${it.book ? '' : CIRC[k - 1] + ' '}${esc(it.o[k - 1] || '')} <b>${v}명</b></li>`).join('');
       L.appendChild(h(`<div class="hwt-rv"><div><b>${i + 1}. ${it.p}쪽 ${esc(it.l)}</b><span class="hwt-tag">${esc(BOOKS.types[it.type])}</span>
         <div style="margin:4px 0"><b style="color:var(--red)">틀림 ${a.wrong.length}명</b> · <b style="color:#b7791f">모름 ${a.unk.length}명</b> <span class="hint">/ 푼 학생 ${a.n}명</span></div>
-        <img loading="lazy" src="hw/img/${a.id.replace(/^(c\d+)\./, '$1/')}.png" alt="" style="display:block;margin-top:6px"></div>
+        <img loading="lazy" src="hw/img/${a.id.replace(/^([a-z]+\d+)\./, '$1/')}.png" alt="" style="display:block;margin-top:6px"></div>
         <div><span class="label">정답</span><p style="margin:2px 0 8px;font-weight:700;color:var(--green)">${it.book ? '' : (CIRC[ans - 1] || '') + ' '}${esc(it.o[ans - 1] || '')}</p>
         ${picks ? `<span class="label">많이 고른 오답</span><ol>${picks}</ol>` : ''}
         ${a.wrong.length ? `<p class="hint" style="margin:8px 0 0">틀림: ${a.wrong.map(esc).join(', ')}</p>` : ''}${a.unk.length ? `<p class="hint" style="margin:4px 0 0">모름: ${a.unk.map(esc).join(', ')}</p>` : ''}</div></div>`));
@@ -256,7 +256,7 @@
     if (revType === 'book') {
       Object.values(IM).forEach(it => {
         const a = HW.ans[it.id];
-        L.appendChild(h(`<div class="hwt-rv"><div><b>${it.p}쪽 ${esc(it.l)}</b><span class="hwt-tag">${esc(BOOKS.types[it.type])}</span><img loading="lazy" src="hw/img/${it.id.replace(/^(c\d+)\./, '$1/')}.png" alt="" style="display:block;margin-top:6px"></div><ol>${it.o.map((o, j) => `<li class="${a === j + 1 ? 'ok' : ''}">${it.book ? '' : CIRC[j] + ' '}${esc(o)}${a === j + 1 ? ' ✓' : ''}</li>`).join('')}${a ? '' : '<li style="color:var(--red)">정답이 시트에 없어요</li>'}</ol></div>`));
+        L.appendChild(h(`<div class="hwt-rv"><div><b>${it.p}쪽 ${esc(it.l)}</b><span class="hwt-tag">${esc(BOOKS.types[it.type])}</span><img loading="lazy" src="hw/img/${it.id.replace(/^([a-z]+\d+)\./, '$1/')}.png" alt="" style="display:block;margin-top:6px"></div><ol>${it.o.map((o, j) => `<li class="${a === j + 1 ? 'ok' : ''}">${it.book ? '' : CIRC[j] + ' '}${esc(o)}${a === j + 1 ? ' ✓' : ''}</li>`).join('')}${a ? '' : '<li style="color:var(--red)">정답이 시트에 없어요</li>'}</ol></div>`));
       });
     } else {
       SIMS.sims.filter(s => s.t === revType).forEach(s => {
