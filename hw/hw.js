@@ -120,7 +120,7 @@
       app.appendChild(el(`<section class="panel"><h2 style="margin:0 0 4px">틀린 문제 ${wrongs.length}개</h2><p class="hint" style="margin:0 0 8px">교재에 이 문제들만 표시(채점)하세요. ⑥ 모름을 고른 문제도 들어 있어요.</p><div class="hw-wl">${Object.keys(byPage).sort((a, b) => a - b).map(p => `<div><b>${p}쪽</b> ${byPage[p].map(i => esc(i.l)).join(', ')}</div>`).join('')}</div></section>`));
     }
     const sheet = el(`<section class="panel"></section>`);
-    let lastPage = 0, lastSec = 0;
+    let lastPage = 0, lastSec = -1;
     its.forEach(it => {
       if (it.s !== lastSec) { lastSec = it.s; const s = ch.secs.find(x => x.n === it.s); sheet.appendChild(el(`<h3 style="margin:14px 0 2px">${esc(s.title)}</h3>`)); lastPage = 0 }
       if (it.p !== lastPage) { lastPage = it.p; sheet.appendChild(el(`<div class="hw-page">${it.p}쪽</div>`)) }
