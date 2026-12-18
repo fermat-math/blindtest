@@ -75,11 +75,12 @@
     if (!DATA) { app.appendChild(el(`<div class="panel"><p class="hint" style="margin:0">${dataErr ? '숙제 교재를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.' : '숙제 교재를 불러오는 중…'}</p></div>`)); load(rerender); return }
     if (!m) { app.appendChild(el(`<p class="hint tabhint">반과 이름을 적으면 숙제 답안을 낼 수 있어요.</p>`)); return }
     setTimeout(() => loadMine(rerender), 0);
-    const chaps = []; DATA.books.forEach(b => b.chapters.forEach(c => chaps.push({ b, c })));
+    const ONLY = (DATA.only || {})[(m.cls || '').replace(/\s+/g, '')], BOOKS = ONLY ? DATA.books.filter(b => ONLY.includes(b.id)) : DATA.books;
+    const chaps = []; BOOKS.forEach(b => b.chapters.forEach(c => chaps.push({ b, c })));
     if (!view.chap || !chaps.find(x => x.c.id === view.chap)) view.chap = chaps[0].c.id;
     const cur = chaps.find(x => x.c.id === view.chap), ch = cur.c;
     if (chaps.length > 1) {
-      const books = DATA.books, bk = cur.b;
+      const books = BOOKS, bk = cur.b;
       const sel = el(`<section class="panel"><div class="hw-name">${books.length > 1 ? `<div class="field" style="flex:1 1 100%"><label class="label" for="hwbk">교재</label><select id="hwbk">${books.map(b => `<option value="${b.id}" ${b.id === bk.id ? 'selected' : ''}>${esc(b.title)}</option>`).join('')}</select></div>` : ''}<div class="field" style="flex:1 1 100%"><label class="label" for="hwch">단원</label><select id="hwch">${bk.chapters.map(c => `<option value="${c.id}" ${c.id === view.chap ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select></div></div></section>`);
       const bs = sel.querySelector('#hwbk');
       if (bs) bs.onchange = e => { const b = books.find(x => x.id === e.target.value); const last = ld('fermat.hw.chap', {})[b.id]; view = { chap: (b.chapters.find(c => c.id === last) || b.chapters[0]).id, mode: 'pick' }; rerender() };
