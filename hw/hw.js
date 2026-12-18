@@ -78,7 +78,7 @@
       cs.onchange = () => { ns.value = ''; go() };
       ns.onchange = go;
     } else {
-      np = el(`<section class="panel"><span class="label">숙제 낼 학생</span><div class="hw-name"><div class="field"><label class="label" for="hwcls">반</label><input type="text" id="hwcls" placeholder="예: 8데카르트1" value="${esc(cur0.cls || '')}" autocomplete="off"></div><div class="field" style="flex:2 1 160px"><label class="label" for="hwname">이름</label><input type="text" id="hwname" placeholder="예: 김민준" value="${esc(cur0.name || '')}" autocomplete="off"></div></div><p class="hint" style="margin:6px 0 0">반과 이름을 정확히 적어야 선생님 기록에 내 이름으로 들어가요.</p></section>`);
+      np = el(`<section class="panel"><span class="label">숙제 낼 학생</span><div class="hw-name"><div class="field"><label class="label" for="hwcls">반</label><input type="text" id="hwcls" placeholder="예: 9데카르트1" value="${esc(cur0.cls || '')}" autocomplete="off"></div><div class="field" style="flex:2 1 160px"><label class="label" for="hwname">이름</label><input type="text" id="hwname" placeholder="예: 김민준" value="${esc(cur0.name || '')}" autocomplete="off"></div></div><p class="hint" style="margin:6px 0 0">반과 이름을 정확히 적어야 선생님 기록에 내 이름으로 들어가요.</p></section>`);
       /* 적는 동안에는 저장만 하고, 칸을 벗어났을 때 이름이 바뀌었으면 화면을 다시 그려요 */
       let before = meKey(m);
       const upd = () => { const c = np.querySelector('#hwcls').value.trim(), n = np.querySelector('#hwname').value.trim(); sv(LSME, { cls: c, name: n }) };

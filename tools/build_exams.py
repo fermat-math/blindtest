@@ -5,7 +5,7 @@ S=sys.argv[1]  # 작업 폴더: <S>/<dir>/img_<pdfid>/ 에 pdfimages 결과
 # 분석 원본(정답 포함)은 공개 저장소에 올리지 않아요: tools/analysis/<id>.txt (gitignore) — 원본은 claude.ai 프로젝트 '시험대비 링크'의 claude/blindtest-analysis/ 에 보관
 # 분석 파일이 없는 기존 시험은 state.json의 기존 항목(해시·잠금)을 그대로 유지해요.
 C='①②③④⑤'
-THREE=['7유클리드|김송현','7유클리드|김민정','7유클리드|김민하']
+THREE=['8유클리드|김송현','8유클리드|김민정','8유클리드|김민하']
 def parse(k):
     if all(ch in C+',' for ch in k):
         ns=[str(C.index(ch)+1) for ch in k if ch in C]
