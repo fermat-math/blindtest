@@ -65,15 +65,29 @@
   window.renderHW = function (app, rerender) {
     css();
     const m = me();
-    const np = el(`<section class="panel"><span class="label">숙제 낼 학생</span><div class="hw-name"><div class="field"><label class="label" for="hwcls">반</label><input type="text" id="hwcls" placeholder="예: 8데카르트1" value="${esc((ld(LSME, null) || m || {}).cls || '')}" autocomplete="off"></div><div class="field" style="flex:2 1 160px"><label class="label" for="hwname">이름</label><input type="text" id="hwname" placeholder="예: 김민준" value="${esc((ld(LSME, null) || m || {}).name || '')}" autocomplete="off"></div></div><p class="hint" style="margin:6px 0 0">반과 이름을 정확히 적어야 선생님 기록에 내 이름으로 들어가요.</p></section>`);
-    /* 적는 동안에는 저장만 하고, 칸을 벗어났을 때 이름이 바뀌었으면 화면을 다시 그려요 */
-    let before = meKey(m);
-    const upd = () => { const c = np.querySelector('#hwcls').value.trim(), n = np.querySelector('#hwname').value.trim(); sv(LSME, { cls: c, name: n }) };
-    const done = () => { upd(); const k = meKey(me()); if (k !== before) { before = k; mineLoaded = ''; view.draft = null; rerender() } };
-    ['#hwcls', '#hwname'].forEach(s => { const i = np.querySelector(s); i.oninput = upd; i.onchange = done; i.onkeydown = e => { if (e.key === 'Enter') { i.blur() } } });
+    const R = (window.HW_ROSTER || []).filter(r => r && r.cls && r.name), cur0 = ld(LSME, null) || m || {};
+    let np;
+    if (R.length) {
+      /* 반·이름은 선생님 명단에서 골라요 */
+      if (cur0.name && !R.some(r => r.cls === cur0.cls && r.name === cur0.name)) { sv(LSME, { cls: '', name: '' }); return window.renderHW(app, rerender) }
+      const classes = [...new Set(R.map(r => r.cls))], c0 = classes.includes(cur0.cls) ? cur0.cls : '';
+      const names = c => R.filter(r => r.cls === c).map(r => r.name);
+      np = el(`<section class="panel"><span class="label">숙제 낼 학생</span><div class="hw-name"><div class="field"><label class="label" for="hwcls">반</label><select id="hwcls"><option value="">반을 골라요</option>${classes.map(c => `<option ${c === c0 ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div><div class="field" style="flex:2 1 160px"><label class="label" for="hwname">이름</label><select id="hwname" ${c0 ? '' : 'disabled'}>${c0 ? '<option value="">이름을 골라요</option>' + names(c0).map(n => `<option ${n === cur0.name ? 'selected' : ''}>${esc(n)}</option>`).join('') : '<option value="">먼저 반을 골라요</option>'}</select></div></div><p class="hint" style="margin:6px 0 0">목록에 내 이름이 없으면 선생님께 말해 주세요.</p></section>`);
+      const cs = np.querySelector('#hwcls'), ns = np.querySelector('#hwname');
+      const go = () => { const k0 = meKey(me()); sv(LSME, { cls: cs.value, name: ns.value }); if (meKey(me()) !== k0) { mineLoaded = ''; view.draft = null } rerender() };
+      cs.onchange = () => { ns.value = ''; go() };
+      ns.onchange = go;
+    } else {
+      np = el(`<section class="panel"><span class="label">숙제 낼 학생</span><div class="hw-name"><div class="field"><label class="label" for="hwcls">반</label><input type="text" id="hwcls" placeholder="예: 8데카르트1" value="${esc(cur0.cls || '')}" autocomplete="off"></div><div class="field" style="flex:2 1 160px"><label class="label" for="hwname">이름</label><input type="text" id="hwname" placeholder="예: 김민준" value="${esc(cur0.name || '')}" autocomplete="off"></div></div><p class="hint" style="margin:6px 0 0">반과 이름을 정확히 적어야 선생님 기록에 내 이름으로 들어가요.</p></section>`);
+      /* 적는 동안에는 저장만 하고, 칸을 벗어났을 때 이름이 바뀌었으면 화면을 다시 그려요 */
+      let before = meKey(m);
+      const upd = () => { const c = np.querySelector('#hwcls').value.trim(), n = np.querySelector('#hwname').value.trim(); sv(LSME, { cls: c, name: n }) };
+      const done = () => { upd(); const k = meKey(me()); if (k !== before) { before = k; mineLoaded = ''; view.draft = null; rerender() } };
+      ['#hwcls', '#hwname'].forEach(s => { const i = np.querySelector(s); i.oninput = upd; i.onchange = done; i.onkeydown = e => { if (e.key === 'Enter') { i.blur() } } });
+    }
     app.appendChild(np);
     if (!DATA) { app.appendChild(el(`<div class="panel"><p class="hint" style="margin:0">${dataErr ? '숙제 교재를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.' : '숙제 교재를 불러오는 중…'}</p></div>`)); load(rerender); return }
-    if (!m) { app.appendChild(el(`<p class="hint tabhint">반과 이름을 적으면 숙제 답안을 낼 수 있어요.</p>`)); return }
+    if (!m) { app.appendChild(el(`<p class="hint tabhint">반과 이름을 고르면 숙제 답안을 낼 수 있어요.</p>`)); return }
     setTimeout(() => loadMine(rerender), 0);
     const ONLY = (DATA.only || {})[(m.cls || '').replace(/\s+/g, '')], BOOKS = ONLY ? DATA.books.filter(b => ONLY.includes(b.id)) : DATA.books;
     const chaps = []; BOOKS.forEach(b => b.chapters.forEach(c => chaps.push({ b, c })));
