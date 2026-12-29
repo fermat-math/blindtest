@@ -11,6 +11,15 @@
   const sv = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) { } };
   const dev = (() => { try { let d = localStorage.getItem('dabogi.dev'); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem('dabogi.dev', d) } return d } catch (e) { return 'x' } })();
   const meKey = m => m && m.name ? (m.cls || '') + '|' + m.name : '';
+  /* 고르던 답과 보던 화면을 기기에 저장해요 (앱을 나갔다 와도 그대로) */
+  const LSDRAFT = 'fermat.hw.draft', LSVIEW = 'fermat.hw.view';
+  function loadDraft() { const k = meKey(me()); if (view._dk !== k) { view._dk = k; view.draft = (ld(LSDRAFT, {})[k]) || {} } return view.draft }
+  function saveDraft() { const k = meKey(me()); if (!k) return; const all = ld(LSDRAFT, {}); const d = view.draft || {}; if (Object.keys(d).length) all[k] = d; else delete all[k]; sv(LSDRAFT, all) }
+  function saveView() { const k = meKey(me()); if (!k || !view.chap) return; const all = ld(LSVIEW, {}); all[k] = { chap: view.chap, mode: view.mode, only: !!view.only, y: view.mode === 'sheet' ? Math.round(scrollY) : 0 }; sv(LSVIEW, all) }
+  addEventListener('pagehide', saveView); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveView() });
+  /* 지수(x², x⁴ …)를 글꼴과 상관없이 같은 높이로 보이게 */
+  const SUPM = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁺': '+', '⁻': '−', 'ⁿ': 'n' };
+  const fmt = t => esc(t).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ]+/g, m => '<sup>' + [...m].map(c => SUPM[c]).join('') + '</sup>');
   function me() { const m = ld(LSME, null); if (m && m.name) return m; if (m && 'name' in m) return null; const h = window.HW_HUB_ME && window.HW_HUB_ME(); return h && h.name ? { cls: h.cls || '', name: h.name } : null }
   function results() { const all = ld(LSRES, {}); return all[meKey(me())] || {} }
   function saveResults(r) { const all = ld(LSRES, {}); all[meKey(me())] = r; sv(LSRES, all) }
@@ -23,15 +32,15 @@
 .hw-sec[aria-pressed=true]{border-color:var(--blue);background:var(--blue-soft)}
 .hw-sec .ck{width:22px;height:22px;border-radius:7px;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-size:14px;color:#fff}
 .hw-sec[aria-pressed=true] .ck{background:var(--blue);border-color:var(--blue)}
-.hw-sec .tt{flex:1;min-width:0}.hw-sec .tt b{display:block}.hw-sec .st{font-size:13px;color:var(--muted)}
-.hw-page{margin-top:6px;font-size:13px;color:var(--muted);font-weight:700}
+.hw-sec{font-size:17px}.hw-sec .tt{flex:1;min-width:0}.hw-sec .tt b{display:block}.hw-sec .st{font-size:15px;color:var(--muted)}
+.hw-page{margin-top:8px;font-size:16px;color:var(--muted);font-weight:700}
 .hw-q{border-top:1px solid var(--line);padding:12px 0;display:flex;flex-direction:column;gap:8px}
-.hw-q .lab{font-weight:700;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.hw-q .res{font-size:13px;padding:2px 8px;border-radius:99px}
+.hw-q .lab{font-weight:700;font-size:18px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.hw-q .res{font-size:15px;padding:2px 8px;border-radius:99px}
 .hw-q .res.ok{background:var(--green-soft,#e2f2e8);color:var(--green,#257a4c)}
 .hw-q .res.no{background:var(--red-soft,#fbe9e6);color:var(--red,#c23b2c)}
-.hw-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px}
-.hw-opt{display:flex;gap:8px;align-items:flex-start;text-align:left;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--sheet);font:inherit;font-size:15px;color:inherit;cursor:pointer;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
+.hw-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+.hw-opt{display:flex;gap:8px;align-items:flex-start;text-align:left;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--sheet);font:inherit;font-size:19px;color:inherit;cursor:pointer;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
 .hw-opt b{flex:none;color:var(--muted)}
 .hw-opt[aria-pressed=true]{border-color:var(--blue);background:var(--blue-soft);font-weight:700}
 .hw-opt[aria-pressed=true] b{color:var(--blue)}
@@ -39,8 +48,15 @@
 .hw-opt.wrongpick{border-color:var(--red,#c23b2c);background:var(--red-soft,#fbe9e6)}
 .hw-bar{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:16px;background:var(--sheet);box-shadow:0 -2px 14px rgba(25,31,40,.12);z-index:5}
 .hw-sum{display:flex;gap:10px;flex-wrap:wrap}.hw-sum span{padding:6px 12px;border-radius:99px;background:var(--grid);font-weight:700}
-.hw-wl{display:flex;flex-direction:column;gap:4px;font-size:15px}.hw-wl b{color:var(--red,#c23b2c);margin-right:6px}
+.hw-wl{display:flex;flex-direction:column;gap:6px;font-size:18px}.hw-wl b{color:var(--red,#c23b2c);margin-right:6px}
 .hw-name{display:flex;gap:8px;flex-wrap:wrap}.hw-name .field{flex:1 1 120px}
+.hw-root{font-size:16px}.hw-root .hint{font-size:15px}.hw-root h2{font-size:20px}.hw-root .label{font-size:14px}
+.hw-opt sup{font-size:.68em;line-height:0;vertical-align:.55em;font-weight:inherit}
+#hwcls,#hwname,#hwbk,#hwch{font-size:17px}
+.hw-bar{font-size:16px}.hw-bar .btn{font-size:17px}
+.hw-tab .hint,.hw-tab h2{font-size:inherit}
+.hw-big .hw-opt{font-size:23px}.hw-big .hw-q .lab{font-size:21px}.hw-big .hw-page{font-size:18px}.hw-big .hw-sec{font-size:19px}
+.hw-fs{border:1.5px solid var(--line);background:var(--sheet);border-radius:99px;padding:4px 12px;font:inherit;font-weight:700;cursor:pointer;color:inherit}
 `;
     document.head.appendChild(s);
   }
@@ -64,12 +80,13 @@
 
   window.renderHW = function (app, rerender) {
     css();
+    const app0 = app; app = document.createElement('div'); app.className = 'hw-root' + (ld('fermat.hw.big', false) ? ' hw-big' : ''); app0.appendChild(app);
     const m = me();
     const R = (window.HW_ROSTER || []).filter(r => r && r.cls && r.name), cur0 = ld(LSME, null) || m || {};
     let np;
     if (R.length) {
       /* 반·이름은 선생님 명단에서 골라요 */
-      if (cur0.name && !R.some(r => r.cls === cur0.cls && r.name === cur0.name)) { sv(LSME, { cls: '', name: '' }); return window.renderHW(app, rerender) }
+      if (cur0.name && !R.some(r => r.cls === cur0.cls && r.name === cur0.name)) { sv(LSME, { cls: '', name: '' }); app0.removeChild(app); return window.renderHW(app0, rerender) }
       const classes = [...new Set(R.map(r => r.cls))], c0 = classes.includes(cur0.cls) ? cur0.cls : '';
       const names = c => R.filter(r => r.cls === c).map(r => r.name);
       np = el(`<section class="panel"><span class="label">숙제 낼 학생</span><div class="hw-name"><div class="field"><label class="label" for="hwcls">반</label><select id="hwcls"><option value="">반을 골라요</option>${classes.map(c => `<option ${c === c0 ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div><div class="field" style="flex:2 1 160px"><label class="label" for="hwname">이름</label><select id="hwname" ${c0 ? '' : 'disabled'}>${c0 ? '<option value="">이름을 골라요</option>' + names(c0).map(n => `<option ${n === cur0.name ? 'selected' : ''}>${esc(n)}</option>`).join('') : '<option value="">먼저 반을 골라요</option>'}</select></div></div><p class="hint" style="margin:6px 0 0">목록에 내 이름이 없으면 선생님께 말해 주세요.</p></section>`);
@@ -91,7 +108,9 @@
     setTimeout(() => loadMine(rerender), 0);
     const ONLY = (DATA.only || {})[(m.cls || '').replace(/\s+/g, '')], BOOKS = ONLY ? DATA.books.filter(b => ONLY.includes(b.id)) : DATA.books;
     const chaps = []; BOOKS.forEach(b => b.chapters.forEach(c => chaps.push({ b, c })));
+    if (view._vk !== meKey(m)) { view._vk = meKey(m); const v = ld(LSVIEW, {})[view._vk]; if (v && chaps.find(x => x.c.id === v.chap)) { view.chap = v.chap; view.mode = v.mode || 'pick'; view.only = !!v.only; view._y = v.y || 0 } }
     if (!view.chap || !chaps.find(x => x.c.id === view.chap)) view.chap = chaps[0].c.id;
+    setTimeout(saveView, 0);
     const cur = chaps.find(x => x.c.id === view.chap), ch = cur.c;
     if (chaps.length > 1) {
       const books = BOOKS, bk = cur.b;
@@ -121,12 +140,13 @@
     }
     // 답안지
     const r = results();
-    const draft = view.draft || (view.draft = {});
+    const draft = loadDraft();
     const all = ch.items.filter(i => pick.has(i.s));
     const wrongs = all.filter(i => r[i.id] && !r[i.id].ok);
     if (view.only && !wrongs.length) view.only = false;
     const its = view.only ? wrongs : all;
-    const top = el(`<section class="panel"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">답안 입력</h2><div class="hint">${esc(ch.title)} · ${all.length}문항${wrongs.length ? ` · 틀린 문제 ${wrongs.length}개` : ''}</div></div><div class="row" style="gap:6px">${wrongs.length ? `<button class="btn ${view.only ? '' : 'ghost'} small" id="hwonly">${view.only ? '전체 문항 보기' : '틀린 문제만 보기'}</button>` : ''}<button class="btn ghost small" id="hwback">← 범위 다시 고르기</button></div></div><p class="hint" style="margin:8px 0 0">교재에 직접 푼 답과 같은 보기를 눌러요. 모르는 문제는 찍지 말고 ⑥ 모름을 눌러요(틀린 문제로 숙제에 들어가요). 다 고르지 않아도 고른 문항만 낼 수 있어요. 낸 답은 선생님께 기록돼요.</p></section>`);
+    const top = el(`<section class="panel"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">답안 입력</h2><div class="hint">${esc(ch.title)} · ${all.length}문항${wrongs.length ? ` · 틀린 문제 ${wrongs.length}개` : ''}</div></div><div class="row" style="gap:6px"><button class="hw-fs" id="hwfs" aria-pressed="${!!ld('fermat.hw.big', false)}">${ld('fermat.hw.big', false) ? '글씨 보통' : '글씨 크게'}</button>${wrongs.length ? `<button class="btn ${view.only ? '' : 'ghost'} small" id="hwonly">${view.only ? '전체 문항 보기' : '틀린 문제만 보기'}</button>` : ''}<button class="btn ghost small" id="hwback">← 범위 다시 고르기</button></div></div><p class="hint" style="margin:8px 0 0">교재에 직접 푼 답과 같은 보기를 눌러요. 모르는 문제는 찍지 말고 ⑥ 모름을 눌러요(틀린 문제로 숙제에 들어가요). 다 고르지 않아도 고른 문항만 낼 수 있어요. 낸 답은 선생님께 기록돼요. 고르던 답은 이 기기에 저장돼서 앱을 나갔다 와도 남아 있어요.</p></section>`);
+    top.querySelector('#hwfs').onclick = () => { const y = scrollY; sv('fermat.hw.big', !ld('fermat.hw.big', false)); rerender(); scrollTo(0, y) };
     top.querySelector('#hwback').onclick = () => { view = { chap: view.chap, mode: 'pick' }; rerender(); scrollTo(0, 0) };
     const ob_ = top.querySelector('#hwonly'); if (ob_) ob_.onclick = () => { view.only = !view.only; rerender(); scrollTo(0, 0) };
     app.appendChild(top);
@@ -144,14 +164,15 @@
       const ob = q.querySelector('.hw-opts');
       (it.book ? [...it.o, '⑥ 모름'] : [...it.o, '모름']).forEach((t, j) => {
         const sel = draft[it.id] ? draft[it.id] === j + 1 : (locked && res.p === j + 1);
-        const b = el(`<button type="button" class="hw-opt${locked && res && !res.ok && res.p === j + 1 ? ' wrongpick' : ''}" aria-pressed="${!!sel}" ${locked ? 'disabled' : ''}>${it.book ? '' : `<b>${CIRC[j]}</b>`}<span>${esc(t)}</span></button>`);
-        b.onclick = () => { draft[it.id] = draft[it.id] === j + 1 ? 0 : j + 1; ob.querySelectorAll('.hw-opt').forEach((x, k) => x.setAttribute('aria-pressed', draft[it.id] === k + 1)); count() };
+        const b = el(`<button type="button" class="hw-opt${locked && res && !res.ok && res.p === j + 1 ? ' wrongpick' : ''}" aria-pressed="${!!sel}" ${locked ? 'disabled' : ''}>${it.book ? '' : `<b>${CIRC[j]}</b>`}<span>${fmt(t)}</span></button>`);
+        b.onclick = () => { draft[it.id] = draft[it.id] === j + 1 ? 0 : j + 1; if (!draft[it.id]) delete draft[it.id]; saveDraft(); ob.querySelectorAll('.hw-opt').forEach((x, k) => x.setAttribute('aria-pressed', draft[it.id] === k + 1)); count() };
         ob.appendChild(b);
       });
-      const re = q.querySelector('.hwre'); if (re) re.onclick = () => { draft['re:' + it.id] = 1; rerender() };
+      const re = q.querySelector('.hwre'); if (re) re.onclick = () => { draft['re:' + it.id] = 1; saveDraft(); rerender() };
       sheet.appendChild(q);
     });
     app.appendChild(sheet);
+    if (view._y) { const y = view._y; view._y = 0; setTimeout(() => scrollTo(0, y), 60) }
     const bar = el(`<div class="hw-bar"><span id="hwcnt"></span><button class="btn" id="hwsend">답안 내기</button></div>`);
     app.appendChild(bar);
     const picked = () => its.filter(i => draft[i.id]);
@@ -166,6 +187,7 @@
       if (!res) { btn.disabled = false; btn.textContent = '답안 내기'; alert('보내지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.'); return }
       const rr = results(), now = Date.now(); let ok = 0;
       res.forEach(([id, o]) => { const prev = rr[id]; rr[id] = { p: draft[id], ok: !!o, first: prev ? prev.first : !!o, t: now }; if (o) ok++; delete draft[id]; delete draft['re:' + id] });
+      saveDraft();
       saveResults(rr);
       view.last = { n: res.length, ok }; view.only = res.length > ok;
       rerender(); scrollTo(0, 0);
