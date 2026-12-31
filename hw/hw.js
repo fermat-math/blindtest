@@ -49,11 +49,18 @@
 .hw-bar{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:16px;background:var(--sheet);box-shadow:0 -2px 14px rgba(25,31,40,.12);z-index:5}
 .hw-sum{display:flex;gap:10px;flex-wrap:wrap}.hw-sum span{padding:6px 12px;border-radius:99px;background:var(--grid);font-weight:700}
 .hw-wl{display:flex;flex-direction:column;gap:6px;font-size:18px}.hw-wl b{color:var(--red,#c23b2c);margin-right:6px}
+.hw-rs{border-top:1px solid var(--line);padding:10px 0}.hw-rs summary{cursor:pointer;font-weight:700;font-size:17px;line-height:1.5}.hw-rs summary small{font-size:15px;font-weight:400;color:var(--muted);margin-left:4px}
+.hw-chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.hw-chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:12px;border:1.5px solid transparent;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.hw-chip.ok{background:var(--green-soft,#e2f2e8);color:var(--green,#257a4c)}
+.hw-chip.no{background:var(--red-soft,#fbe9e6);color:var(--red,#c23b2c);border-color:currentColor}
+.hw-big .hw-chip{font-size:19px}
+.hw-q.hit{outline:3px solid var(--blue);outline-offset:4px;border-radius:12px}
 .hw-name{display:flex;gap:8px;flex-wrap:wrap}.hw-name .field{flex:1 1 120px}
 .hw-root{font-size:16px}.hw-root .hint{font-size:15px}.hw-root h2{font-size:20px}.hw-root .label{font-size:14px}
 .hw-opt sup{font-size:.68em;line-height:0;vertical-align:.55em;font-weight:inherit}
 #hwcls,#hwname,#hwbk,#hwch{font-size:17px}
-.hw-bar{font-size:16px}.hw-bar .btn{font-size:17px}
+.hw-bar{font-size:16px}.hw-bar .btn{font-size:17px;white-space:nowrap;flex:none}
 .hw-tab .hint,.hw-tab h2{font-size:inherit}
 .hw-big .hw-opt{font-size:23px}.hw-big .hw-q .lab{font-size:21px}.hw-big .hw-page{font-size:18px}.hw-big .hw-sec{font-size:19px}
 .hw-fs{border:1.5px solid var(--line);background:var(--sheet);border-radius:99px;padding:4px 12px;font:inherit;font-weight:700;cursor:pointer;color:inherit}
@@ -69,13 +76,35 @@
     const m = me(), ep = window.HW_EP; if (!ep || !m) return; const k = meKey(m); if (mineLoaded === k) return; mineLoaded = k;
     try {
       const j = await (await fetch(ep + '?action=hwmine&cls=' + encodeURIComponent(m.cls || '') + '&name=' + encodeURIComponent(m.name))).json();
-      if (!j || !j.ok || meKey(me()) !== k) return;
+      if (meKey(me()) !== k) return;
+      if (!j || !j.ok) throw 0;
       const r = results(); let changed = false;
       j.r.forEach(([id, pick, ok, t]) => { const o = r[id]; if (!o) { r[id] = { p: pick, ok: !!ok, first: !!ok, t }; changed = true } else if (t > (o.t || 0) && o.p !== pick) { o.p = pick; o.ok = !!ok; o.t = t; changed = true } });
-      if (changed) { saveResults(r); rerender() }
-    } catch (e) { }
+      if (changed || view._fail) { view._fail = 0; saveResults(r); rerender() }
+    } catch (e) { if (meKey(me()) === k && !view._fail) { view._fail = 1; setTimeout(() => { mineLoaded = ''; loadMine(rerender) }, 4000) } }
   }
-  const allItems = ch => ch.items;
+  const chStat = c => { const r = results(), d = c.items.filter(i => r[i.id]), w = d.filter(i => !r[i.id].ok).length; return d.length ? ` (낸 답 ${d.length}${w ? `, 틀림 ${w}` : ', 모두 맞음'})` : '' };
+  /* 이미 채점한 문항: 다시 들어와도 맞음·틀림을 바로 볼 수 있어요 */
+  function resultPanel(ch, open) {
+    const r = results(), done = ch.items.filter(i => r[i.id]); if (!done.length) return null;
+    const wrong = done.filter(i => !r[i.id].ok).length, only = !!view.rOnly && wrong > 0;
+    const p = el(`<section class="panel" id="hwres"><div class="row" style="justify-content:space-between"><h2 style="margin:0">내 채점 결과</h2>${wrong ? `<button type="button" class="btn ghost small" id="hwronly">${only ? '전체 보기' : '틀린 것만 보기'}</button>` : ''}</div><div class="hw-sum" style="margin:10px 0"><span>낸 답 ${done.length}개</span><span style="color:var(--green,#257a4c)">○ 맞음 ${done.length - wrong}개</span><span style="color:var(--red,#c23b2c)">✕ 틀림 ${wrong}개</span></div><p class="hint" style="margin:0 0 8px">문제를 누르면 내가 고른 답을 볼 수 있어요. 틀린 문제는 거기서 '다시 풀기'로 고칠 수 있어요.</p></section>`);
+    ch.secs.forEach(sc => {
+      const all = done.filter(i => i.s === sc.n), its = only ? all.filter(i => !r[i.id].ok) : all; if (!its.length) return;
+      const w = all.filter(i => !r[i.id].ok).length, key = ch.id + '.' + sc.n, op = view.rOpen || (view.rOpen = {});
+      const d = el(`<details class="hw-rs" ${op[key] === false ? '' : 'open'}><summary>${esc(sc.title)}<small>맞음 ${all.length - w} · 틀림 ${w}</small></summary></details>`);
+      d.ontoggle = () => { op[key] = d.open };
+      const by = {}; its.forEach(i => (by[i.p] = by[i.p] || []).push(i));
+      Object.keys(by).sort((a, b) => a - b).forEach(pg => {
+        d.appendChild(el(`<div class="hw-page">${pg}쪽</div>`));
+        const box = el('<div class="hw-chips"></div>');
+        by[pg].forEach(i => { const o = r[i.id], b = el(`<button type="button" class="hw-chip ${o.ok ? 'ok' : 'no'}" data-id="${esc(i.id)}" aria-label="${esc(i.l)} ${o.ok ? '맞음' : '틀림'}"><span aria-hidden="true">${o.ok ? '○' : '✕'}</span>${esc(i.l)}${o.ok && !o.first ? ' <small>고침</small>' : ''}</button>`); b.onclick = () => open(i); box.appendChild(b) });
+        d.appendChild(box);
+      });
+      p.appendChild(d);
+    });
+    return p;
+  }
   function secStat(ch, n) { const r = results(); const its = ch.items.filter(i => i.s === n); const done = its.filter(i => r[i.id]).length; const wrong = its.filter(i => r[i.id] && !r[i.id].ok).length; return { n: its.length, done, wrong } }
 
   window.renderHW = function (app, rerender) {
@@ -114,10 +143,10 @@
     const cur = chaps.find(x => x.c.id === view.chap), ch = cur.c;
     if (chaps.length > 1) {
       const books = BOOKS, bk = cur.b;
-      const sel = el(`<section class="panel"><div class="hw-name">${books.length > 1 ? `<div class="field" style="flex:1 1 100%"><label class="label" for="hwbk">교재</label><select id="hwbk">${books.map(b => `<option value="${b.id}" ${b.id === bk.id ? 'selected' : ''}>${esc(b.title)}</option>`).join('')}</select></div>` : ''}<div class="field" style="flex:1 1 100%"><label class="label" for="hwch">단원</label><select id="hwch">${bk.chapters.map(c => `<option value="${c.id}" ${c.id === view.chap ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select></div></div></section>`);
+      const sel = el(`<section class="panel"><div class="hw-name">${books.length > 1 ? `<div class="field" style="flex:1 1 100%"><label class="label" for="hwbk">교재</label><select id="hwbk">${books.map(b => `<option value="${b.id}" ${b.id === bk.id ? 'selected' : ''}>${esc(b.title)}</option>`).join('')}</select></div>` : ''}<div class="field" style="flex:1 1 100%"><label class="label" for="hwch">단원</label><select id="hwch">${bk.chapters.map(c => `<option value="${c.id}" ${c.id === view.chap ? 'selected' : ''}>${esc(c.title)}${chStat(c)}</option>`).join('')}</select></div></div></section>`);
       const bs = sel.querySelector('#hwbk');
-      if (bs) bs.onchange = e => { const b = books.find(x => x.id === e.target.value); const last = ld('fermat.hw.chap', {})[b.id]; view = { chap: (b.chapters.find(c => c.id === last) || b.chapters[0]).id, mode: 'pick' }; rerender() };
-      sel.querySelector('#hwch').onchange = e => { const m = ld('fermat.hw.chap', {}); m[bk.id] = e.target.value; sv('fermat.hw.chap', m); view = { chap: e.target.value, mode: 'pick' }; rerender() };
+      if (bs) bs.onchange = e => { const b = books.find(x => x.id === e.target.value); const last = ld('fermat.hw.chap', {})[b.id]; view = { _vk: view._vk, chap: (b.chapters.find(c => c.id === last) || b.chapters[0]).id, mode: 'pick' }; rerender() };
+      sel.querySelector('#hwch').onchange = e => { const m = ld('fermat.hw.chap', {}); m[bk.id] = e.target.value; sv('fermat.hw.chap', m); view = { _vk: view._vk, chap: e.target.value, mode: 'pick' }; rerender() };
       app.appendChild(sel);
     }
     const pickAll = ld(LSPICK, {}); const pick = new Set(pickAll[ch.id] || []);
@@ -132,6 +161,8 @@
         box.appendChild(b);
       });
       app.appendChild(p);
+      const rp = resultPanel(ch, i => { pick.add(i.s); savePick(); view.mode = 'sheet'; view.only = false; view.goto = i.id; rerender() });
+      if (rp) { const ro = rp.querySelector('#hwronly'); if (ro) ro.onclick = () => { const y = scrollY; view.rOnly = !view.rOnly; rerender(); scrollTo(0, y) }; app.appendChild(rp) }
       const bar = el(`<div class="hw-bar"><span class="hint">교재에 푼 답을 보고 같은 보기를 골라요.</span><button class="btn" id="hwgo">답안 입력하기</button></div>`);
       const go = bar.querySelector('#hwgo'); go.disabled = !pick.size;
       go.onclick = () => { view.mode = 'sheet'; view.only = false; rerender(); scrollTo(0, 0) };
@@ -145,9 +176,9 @@
     const wrongs = all.filter(i => r[i.id] && !r[i.id].ok);
     if (view.only && !wrongs.length) view.only = false;
     const its = view.only ? wrongs : all;
-    const top = el(`<section class="panel"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">답안 입력</h2><div class="hint">${esc(ch.title)} · ${all.length}문항${wrongs.length ? ` · 틀린 문제 ${wrongs.length}개` : ''}</div></div><div class="row" style="gap:6px"><button class="hw-fs" id="hwfs" aria-pressed="${!!ld('fermat.hw.big', false)}">${ld('fermat.hw.big', false) ? '글씨 보통' : '글씨 크게'}</button>${wrongs.length ? `<button class="btn ${view.only ? '' : 'ghost'} small" id="hwonly">${view.only ? '전체 문항 보기' : '틀린 문제만 보기'}</button>` : ''}<button class="btn ghost small" id="hwback">← 범위 다시 고르기</button></div></div><p class="hint" style="margin:8px 0 0">교재에 직접 푼 답과 같은 보기를 눌러요. 모르는 문제는 찍지 말고 ⑥ 모름을 눌러요(틀린 문제로 숙제에 들어가요). 다 고르지 않아도 고른 문항만 낼 수 있어요. 낸 답은 선생님께 기록돼요. 고르던 답은 이 기기에 저장돼서 앱을 나갔다 와도 남아 있어요.</p></section>`);
+    const top = el(`<section class="panel"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">답안 입력</h2><div class="hint">${esc(ch.title)} · ${all.length}문항${wrongs.length ? ` · 틀린 문제 ${wrongs.length}개` : ''}</div></div><div class="row" style="gap:6px"><button class="hw-fs" id="hwfs" aria-pressed="${!!ld('fermat.hw.big', false)}">${ld('fermat.hw.big', false) ? '글씨 보통' : '글씨 크게'}</button>${wrongs.length ? `<button class="btn ${view.only ? '' : 'ghost'} small" id="hwonly">${view.only ? '전체 문항 보기' : '틀린 문제만 보기'}</button>` : ''}<button class="btn ghost small" id="hwback">← 범위·채점 결과</button></div></div><p class="hint" style="margin:8px 0 0">교재에 직접 푼 답과 같은 보기를 눌러요. 모르는 문제는 찍지 말고 ⑥ 모름을 눌러요(틀린 문제로 숙제에 들어가요). 다 고르지 않아도 고른 문항만 낼 수 있어요. 낸 답은 선생님께 기록돼요. 고르던 답은 이 기기에 저장돼서 앱을 나갔다 와도 남아 있어요.</p></section>`);
     top.querySelector('#hwfs').onclick = () => { const y = scrollY; sv('fermat.hw.big', !ld('fermat.hw.big', false)); rerender(); scrollTo(0, y) };
-    top.querySelector('#hwback').onclick = () => { view = { chap: view.chap, mode: 'pick' }; rerender(); scrollTo(0, 0) };
+    top.querySelector('#hwback').onclick = () => { view = { _vk: view._vk, chap: view.chap, mode: 'pick' }; rerender(); scrollTo(0, 0) };
     const ob_ = top.querySelector('#hwonly'); if (ob_) ob_.onclick = () => { view.only = !view.only; rerender(); scrollTo(0, 0) };
     app.appendChild(top);
     if (view.only) {
@@ -160,7 +191,7 @@
       if (it.s !== lastSec) { lastSec = it.s; const s = ch.secs.find(x => x.n === it.s); sheet.appendChild(el(`<h3 style="margin:14px 0 2px">${esc(s.title)}</h3>`)); lastPage = 0 }
       if (it.p !== lastPage) { lastPage = it.p; sheet.appendChild(el(`<div class="hw-page">${it.p}쪽</div>`)) }
       const res = r[it.id], locked = res && !draft['re:' + it.id];
-      const q = el(`<div class="hw-q"><div class="lab"><span>${esc(it.l)}</span>${res ? `<span class="res ${res.ok ? 'ok' : 'no'}">${res.ok ? '맞음' : '틀림'}</span>${!res.ok && locked ? '<button class="btn ghost small hwre">다시 풀기</button>' : ''}` : ''}</div><div class="hw-opts"></div></div>`);
+      const q = el(`<div class="hw-q" data-id="${esc(it.id)}"><div class="lab"><span>${esc(it.l)}</span>${res ? `<span class="res ${res.ok ? 'ok' : 'no'}">${res.ok ? '맞음' : '틀림'}</span>${!res.ok && locked ? '<button class="btn ghost small hwre">다시 풀기</button>' : ''}` : ''}</div><div class="hw-opts"></div></div>`);
       const ob = q.querySelector('.hw-opts');
       (it.book ? [...it.o, '⑥ 모름'] : [...it.o, '모름']).forEach((t, j) => {
         const sel = draft[it.id] ? draft[it.id] === j + 1 : (locked && res.p === j + 1);
@@ -172,6 +203,7 @@
       sheet.appendChild(q);
     });
     app.appendChild(sheet);
+    if (view.goto) { const g = view.goto; view.goto = ''; view._y = 0; const q = [...sheet.querySelectorAll('.hw-q')].find(x => x.dataset.id === g); if (q) { q.classList.add('hit'); setTimeout(() => { q.scrollIntoView({ block: 'center' }); setTimeout(() => q.classList.remove('hit'), 2500) }, 60) } }
     if (view._y) { const y = view._y; view._y = 0; setTimeout(() => scrollTo(0, y), 60) }
     const bar = el(`<div class="hw-bar"><span id="hwcnt"></span><button class="btn" id="hwsend">답안 내기</button></div>`);
     app.appendChild(bar);
